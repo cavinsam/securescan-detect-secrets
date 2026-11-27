@@ -1,0 +1,38 @@
+# ── Secrets and local environments ─────────────────────────────────────────
+.env
+.env.*
+*.env
+
+# ── Git and IDE ───────────────────────────────────────────────────────────────
+.git/
+.gitignore
+.github/
+.vscode/
+.idea/
+
+# ── Python artefacts ──────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# ── Node / frontend artefacts ─────────────────────────────────────────────────
+node_modules/
+.next/
+out/
+.turbo/
+
+# ── Workspaces and temp files ─────────────────────────────────────────────────
+.workspaces/
+*.log

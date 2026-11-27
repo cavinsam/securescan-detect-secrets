@@ -1,0 +1,135 @@
+version: "3.9"
+
+# CYBER-137 SecureScan — local development services
+# Architecture.md §19 / Agents.md §10
+# Start with: make up
+# Stop with:  make down
+
+services:
+  # ── Database ────────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: cyber137-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cyber137
+      POSTGRES_USER: cyber137
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_LOCAL_DEV_ONLY}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyber137"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Cache / Queue ────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: cyber137-redis
+    restart: unless-stopped
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - redis_data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Dev mail server ──────────────────────────────────────────────────────────
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: cyber137-mailhog
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"   # Web UI
+
+  # ── Backend API ───────────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ../backend
+      dockerfile: ../infra/Dockerfile.api
+    container_name: cyber137-api
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://cyber137:${POSTGRES_PASSWORD:-CHANGE_ME_LOCAL_DEV_ONLY}@postgres:5432/cyber137
+      REDIS_URL: redis://redis:6379/0
+      SMTP_HOST: mailhog
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - workspaces:/app/.workspaces
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Celery Worker ─────────────────────────────────────────────────────────────
+  # Reuses the API image; different command (Agents.md §22 stage 1, user approval).
+  worker:
+    build:
+      context: ../backend
+      dockerfile: ../infra/Dockerfile.api
+    container_name: cyber137-worker
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app worker -l info -Q scan,validate,remediate,notify,maintenance,eval,default
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://cyber137:${POSTGRES_PASSWORD:-CHANGE_ME_LOCAL_DEV_ONLY}@postgres:5432/cyber137
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - workspaces:/app/.workspaces
+
+  # ── Celery Beat Scheduler ──────────────────────────────────────────────────
+  beat:
+    build:
+      context: ../backend
+      dockerfile: ../infra/Dockerfile.api
+    container_name: cyber137-beat
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app beat -l info
+    env_file:
+      - ../.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - redis
+
+  # ── Frontend ──────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../infra/Dockerfile.frontend
+    container_name: cyber137-frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000/api/v1
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  redis_data:
+  workspaces:

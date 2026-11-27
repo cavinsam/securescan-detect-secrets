@@ -1,0 +1,43 @@
+# syntax=docker/dockerfile:1
+# Python version pinned to match local dev and CI (ADR 0001 — Python 3.13.1).
+# Change here, in CI matrix, and in pyproject.toml together.
+FROM python:3.13.1-slim AS base
+
+# Security: run as non-root user (Architecture.md §18)
+RUN groupadd --gid 1001 appgroup && \
+    useradd --uid 1001 --gid appgroup --shell /bin/bash --create-home appuser
+
+WORKDIR /app
+
+# System deps needed by psycopg (libpq) and git scanning (git, curl for healthcheck)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git \
+        curl \
+        libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── Build stage (installs deps into a clean layer) ─────────────────────────────
+FROM base AS builder
+
+COPY pyproject.toml ./
+# Install only runtime deps (no [dev] extras in the image)
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -e "."
+
+# ── Runtime stage ──────────────────────────────────────────────────────────────
+FROM base AS runtime
+
+# Copy installed packages from builder
+COPY --from=builder /usr/local/lib/python3.13 /usr/local/lib/python3.13
+COPY --from=builder /usr/local/bin /usr/local/bin
+
+# Copy application source (non-root owner)
+COPY --chown=appuser:appgroup . /app
+
+USER appuser
+
+EXPOSE 8000
+
+# Default command: API server.
+# Worker and beat services override this in docker-compose.yml.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

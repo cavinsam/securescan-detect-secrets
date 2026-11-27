@@ -1,0 +1,62 @@
+# ── Real environment files (NEVER committed) ─────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.env
+
+# ── Workspaces (cloned repos, sandboxed volumes) ─────────────────────────────
+.workspaces/
+
+# ── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+coverage.xml
+*.cover
+pip-wheel-metadata/
+.venv/
+venv/
+env/
+.Python
+
+# ── Node / Frontend ───────────────────────────────────────────────────────────
+node_modules/
+.next/
+out/
+.turbo/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+*.tsbuildinfo
+
+# ── Docker ────────────────────────────────────────────────────────────────────
+# Keep docker-compose files; ignore override secrets
+docker-compose.override.yml
+
+# ── OS / IDE ──────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/settings.json
+*.swp
+*.swo
+*~
+
+# ── Evaluation / generated artefacts ─────────────────────────────────────────
+evaluation/workspaces/
+
+# ── Secrets baseline (detect-secrets) ────────────────────────────────────────
+# .secrets.baseline is intentionally committed (it tracks known non-secrets)
